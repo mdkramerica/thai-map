@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Best Thai — Minneapolis</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; background: #0f0f14; color: #e8e8f0; }
+    #map { width: 100%; height: 100vh; }
+    .legend {
+      position: fixed;
+      top: 1rem;
+      left: 1rem;
+      background: rgba(15,15,20,0.95);
+      border: 1px solid #2a2a3f;
+      border-radius: 14px;
+      padding: 1.1rem 1.25rem;
+      z-index: 1000;
+      max-width: 260px;
+      backdrop-filter: blur(10px);
+    }
+    .legend h2 { font-size: 1rem; font-weight: 800; margin-bottom: 0.1rem; color: #fff; }
+    .legend p { font-size: 0.72rem; color: #7a7a9a; margin-bottom: 0.85rem; }
+    .place {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      padding: 0.5rem 0;
+      border-top: 1px solid #1e1e2e;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .place:hover { opacity: 0.75; }
+    .rank {
+      background: linear-gradient(135deg, #6c63ff, #8b5cf6);
+      color: #fff;
+      width: 22px; height: 22px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.68rem; font-weight: 800;
+      flex-shrink: 0;
+    }
+    .place-info .name { font-size: 0.85rem; font-weight: 700; }
+    .place-info .meta { font-size: 0.72rem; color: #7a7a9a; }
+    .place-info .tag {
+      display: inline-block;
+      background: rgba(108,99,255,0.15);
+      color: #a78bfa;
+      font-size: 0.62rem;
+      font-weight: 600;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      margin-top: 0.2rem;
+    }
+  </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<div class="legend">
+  <h2>🍜 Best Thai in Minneapolis</h2>
+  <p>Click a pin or listing to explore</p>
+  <div id="place-list"></div>
+</div>
+
+<div id="map"></div>
+
+<script>
+const places = [
+  {
+    rank: 1,
+    name: "Gai Noi",
+    address: "1037 NE Washington Ave, Minneapolis",
+    neighborhood: "Northeast",
+    tag: "🥇 Local #1 Pick",
+    note: "Modern Thai. Khao man gai, creative small plates. Reservation recommended.",
+    lat: 44.9920,
+    lng: -93.2525,
+    color: "#6c63ff"
+  },
+  {
+    rank: 2,
+    name: "HAI HAI",
+    address: "2121 University Ave NE, Minneapolis",
+    neighborhood: "Northeast",
+    tag: "🌟 Bon Appétit Fave",
+    note: "SE Asian street food. Chef Christina Nguyen. One of the most exciting spots in the city.",
+    lat: 44.9895,
+    lng: -93.2444,
+    color: "#8b5cf6"
+  },
+  {
+    rank: 3,
+    name: "Sen Yai Sen Lek",
+    address: "2422 Central Ave NE, Minneapolis",
+    neighborhood: "Northeast",
+    tag: "🏘️ Neighborhood Staple",
+    note: "Classic Thai street food. Casual, cheap, legit. Local favorite for years.",
+    lat: 44.9988,
+    lng: -93.2483,
+    color: "#a78bfa"
+  },
+  {
+    rank: 4,
+    name: "Khâluna",
+    address: "800 W Lake St, Minneapolis",
+    neighborhood: "Uptown",
+    tag: "✨ Upscale",
+    note: "Elevated Thai from the Hai Hai team. Great for a nicer dinner out.",
+    lat: 44.9488,
+    lng: -93.2963,
+    color: "#c4b5fd"
+  },
+  {
+    rank: 5,
+    name: "Flamin' Thai",
+    address: "319 Cedar Ave S, Minneapolis",
+    neighborhood: "Cedar-Riverside",
+    tag: "🌶️ Yelp #1 Rated",
+    note: "Actually spicy if you want heat. Beloved by spice lovers.",
+    lat: 44.9700,
+    lng: -93.2460,
+    color: "#ef4444"
+  },
+  {
+    rank: 6,
+    name: "Roat Osha",
+    address: "1021 E Franklin Ave, Minneapolis",
+    neighborhood: "Whittier",
+    tag: "🍽️ Client Dinner",
+    note: "Upscale, great service. Known for spring rolls and jalapeño wontons. Good for business.",
+    lat: 44.9596,
+    lng: -93.2552,
+    color: "#f59e0b"
+  },
+  {
+    rank: 7,
+    name: "Sawatdee Thai",
+    address: "607 Washington Ave S, Minneapolis",
+    neighborhood: "Downtown / Mill District",
+    tag: "🏙️ Downtown",
+    note: "Oldest Thai in the city. Solid for a business lunch near your territory stops.",
+    lat: 44.9784,
+    lng: -93.2637,
+    color: "#22c55e"
+  },
+  {
+    rank: 8,
+    name: "Khao Hom Thai",
+    address: "2411 Central Ave NE, Minneapolis",
+    neighborhood: "Northeast",
+    tag: "🍜 Local Gem",
+    note: "Neighborhood Thai gem in Northeast. Consistently good, less crowded.",
+    lat: 44.9975,
+    lng: -93.2481,
+    color: "#06b6d4"
+  }
+];
+
+// Init map centered on Minneapolis
+const map = L.map('map', { zoomControl: false }).setView([44.9778, -93.2650], 13);
+
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+// Dark tile layer (CartoDB Dark Matter)
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap © CARTO',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+const markers = [];
+
+places.forEach((p, i) => {
+  // Custom marker
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="
+      background: ${p.color};
+      color: #fff;
+      width: 32px; height: 32px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2px solid rgba(255,255,255,0.3);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center;
+    ">
+      <span style="transform: rotate(45deg); font-size: 0.7rem; font-weight: 800;">${p.rank}</span>
+    </div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 32],
+    popupAnchor: [0, -36]
+  });
+
+  const marker = L.marker([p.lat, p.lng], { icon })
+    .addTo(map)
+    .bindPopup(`
+      <div style="font-family: -apple-system, sans-serif; min-width: 180px;">
+        <div style="font-weight: 800; font-size: 0.95rem; margin-bottom: 0.25rem;">${p.name}</div>
+        <div style="font-size: 0.75rem; color: #666; margin-bottom: 0.4rem;">${p.address}</div>
+        <div style="background: #f0edff; color: #6c63ff; font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.4rem; border-radius: 4px; display: inline-block; margin-bottom: 0.4rem;">${p.tag}</div>
+        <div style="font-size: 0.78rem; color: #444; line-height: 1.45;">${p.note}</div>
+        <a href="https://maps.google.com/?q=${encodeURIComponent(p.address)}" target="_blank" style="display: block; margin-top: 0.6rem; font-size: 0.75rem; color: #6c63ff; text-decoration: none; font-weight: 600;">Open in Google Maps →</a>
+      </div>
+    `, { maxWidth: 240 });
+
+  markers.push(marker);
+
+  // Legend item
+  const item = document.createElement('div');
+  item.className = 'place';
+  item.innerHTML = `
+    <div class="rank" style="background: linear-gradient(135deg, ${p.color}, ${p.color}cc);">${p.rank}</div>
+    <div class="place-info">
+      <div class="name">${p.name}</div>
+      <div class="meta">${p.neighborhood}</div>
+      <span class="tag">${p.tag}</span>
+    </div>
+  `;
+  item.addEventListener('click', () => {
+    map.setView([p.lat, p.lng], 15, { animate: true });
+    marker.openPopup();
+  });
+  document.getElementById('place-list').appendChild(item);
+});
+</script>
+</body>
+</html>
